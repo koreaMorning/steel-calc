@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>철골 물량 산출</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,sans-serif}
+body{background:#f5f5f3;padding:20px;font-size:14px;color:#1a1a18}
+h1{font-size:18px;font-weight:500;margin-bottom:4px}
+.sub{font-size:12px;color:#888;margin-bottom:16px}
+.add-row{display:grid;grid-template-columns:160px 200px 100px 90px auto;gap:8px;align-items:end;padding:12px;background:#fff;border-radius:10px;border:0.5px solid #e0e0da;margin-bottom:10px}
+label{font-size:11px;color:#888;display:block;margin-bottom:3px}
+select,input{width:100%;height:34px;padding:0 8px;border:0.5px solid #ddd;border-radius:6px;background:#fff;font-size:13px;color:#1a1a18}
+select:focus,input:focus{outline:none;border-color:#999}
+.btn{height:34px;padding:0 14px;border:0.5px solid #ccc;border-radius:6px;background:#fff;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f0f0ee}
+.btn-add{background:#1a1a18;color:#fff;border-color:#1a1a18}
+.btn-add:hover{background:#333}
+.top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.top-bar span{font-size:12px;color:#888}
+table{width:100%;border-collapse:collapse;font-size:12px;background:#fff;border-radius:10px;overflow:hidden;border:0.5px solid #e0e0da;margin-bottom:12px}
+th{font-size:11px;font-weight:500;color:#888;text-align:left;padding:8px 10px;border-bottom:0.5px solid #e0e0da;background:#fafafa}
+td{padding:8px 10px;border-bottom:0.5px solid #f0f0ee;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafaf8}
+.btn-del{background:none;border:none;cursor:pointer;color:#ccc;font-size:14px;padding:2px 6px;border-radius:4px}
+.btn-del:hover{color:#e24b4a;background:#fff0f0}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+.card{background:#fff;border-radius:8px;padding:12px;text-align:center;border:0.5px solid #e0e0da}
+.card-label{font-size:11px;color:#888;margin-bottom:4px}
+.card-val{font-size:22px;font-weight:500}
+.card-unit{font-size:11px;color:#aaa;margin-top:2px}
+.tag{display:inline-block;font-size:10px;padding:2px 6px;border-radius:4px;font-weight:500}
+.tag-HB{background:#e6f1fb;color:#0c447c}
+.tag-LA{background:#eeedfe;color:#3c3489}
+.tag-CC{background:#faeeda;color:#633806}
+.tag-DC{background:#e1f5ee;color:#085041}
+.tag-IB{background:#faece7;color:#712b13}
+.tag-SB{background:#eaf3de;color:#27500a}
+.tag-SC{background:#faeeda;color:#633806}
+.tag-SZ{background:#e1f5ee;color:#085041}
+.tag-M{background:#fbeaf0;color:#72243e}
+.empty{text-align:center;padding:24px;color:#aaa}
+.note{font-size:11px;color:#aaa;line-height:1.8}
+</style>
+</head>
+<body>
+<h1>철골 물량 산출</h1>
+<p class="sub">구분 및 규격 선택 후 수량을 입력하면 중량과 도장면적이 자동 계산됩니다.</p>
+
+<div class="add-row">
+  <div>
+    <label>구분</label>
+    <select id="sel-cat" onchange="onCatChange()">
+      <option value="HB">H형강</option>
+      <option value="LA">L형강</option>
+      <option value="CC">C형강</option>
+      <option value="DC">ㄷ형강</option>
+      <option value="IB">I형강</option>
+      <option value="SB">각파이프 (흑관)</option>
+      <option value="SC">각파이프 (칼라)</option>
+      <option value="SZ">각파이프 (아연)</option>
+      <option value="M">마감재</option>
+    </select>
+  </div>
+  <div>
+    <label>규격</label>
+    <select id="sel-spec"></select>
+  </div>
+  <div>
+    <label id="qty-label">수량 (m)</label>
+    <input type="number" id="inp-qty" step="0.01" min="0" placeholder="0.00">
+  </div>
+  <div>
+    <label>비고</label>
+    <input type="text" id="inp-remark" placeholder="기둥, 거더...">
+  </div>
+  <div>
+    <label>&nbsp;</label>
+    <button class="btn btn-add" onclick="addRow()">+ 추가</button>
+  </div>
+</div>
+
+<div class="top-bar">
+  <span>입력 목록</span>
+  <button class="btn" onclick="resetAll()">전체 초기화</button>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>구분</th><th>규격</th><th>비고</th>
+      <th style="text-align:right">수량</th>
+      <th style="text-align:right">단중</th>
+      <th style="text-align:right">중량 (kg)</th>
+      <th style="text-align:right">도장면적 (m²)</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody id="tbl-body">
+    <tr><td colspan="8" class="empty">추가된 항목이 없습니다.</td></tr>
+  </tbody>
+</table>
+
+<div class="summary">
+  <div class="card"><div class="card-label">총 중량</div><div class="card-val" id="tot-kg">0</div><div class="card-unit">kg</div></div>
+  <div class="card"><div class="card-label">총 중량 (톤)</div><div class="card-val" id="tot-ton">0.000</div><div class="card-unit">ton</div></div>
+  <div class="card"><div class="card-label">총 도장면적</div><div class="card-val" id="tot-paint">0</div><div class="card-unit">m²</div></div>
+  <div class="card"><div class="card-label">항목 수</div><div class="card-val" id="tot-count">0</div><div class="card-unit">개</div></div>
+</div>
+<p class="note">* 형강류 도장면적: ALL면 기준 (KS 규격표) | 각파이프: 외둘레 기준 | 마감재: 1면 기준<br>* 각파이프 두께: 1.6→1.4t / 2.3→2.0t / 3.2→2.9t 적용 (이론값, 밀도 7.85 g/cm³)</p>
+
+<script>
+const DB={HB:[{spec:'H-100×100×6×8',unit:17.2,paint:34.19},{spec:'H-125×60×6×8',unit:13.2,paint:36.22},{spec:'H-125×120×6.5×9',unit:23.8,paint:30.13},{spec:'H-125×125×6.5×9',unit:23.8,paint:30.97},{spec:'H-148×100×6×9',unit:21.1,paint:32.43},{spec:'H-150×75×5×7',unit:14.0,paint:42.15},{spec:'H-150×75×6×9',unit:17.4,paint:33.80},{spec:'H-150×100×8×13',unit:29.8,paint:22.96},{spec:'H-150×150×7×10',unit:31.5,paint:28.14},{spec:'H-175×90×5×8',unit:18.1,paint:38.68},{spec:'H-175×175×7.5×11',unit:40.2,paint:25.76},{spec:'H-194×150×6×9',unit:30.6,paint:31.90},{spec:'H-198×99×4.5×7',unit:18.2,paint:43.03},{spec:'H-200×100×5.5×8',unit:21.3,paint:37.05},{spec:'H-200×200×8×12',unit:49.9,paint:23.74},{spec:'H-200×204×12×12',unit:56.2,paint:21.22},{spec:'H-208×202×10×16',unit:65.7,paint:18.34},{spec:'H-244×175×7×11',unit:44.1,paint:26.63},{spec:'H-244×252×11×11',unit:64.4,paint:22.90},{spec:'H-248×124×5×8',unit:25.7,paint:38.22},{spec:'H-248×249×8×13',unit:66.5,paint:22.20},{spec:'H-250×125×6×9',unit:29.6,paint:33.39},{spec:'LH-250×175×6×9',unit:35.7,paint:33.29},{spec:'H-250×250×9×14',unit:72.4,paint:20.49},{spec:'H-250×255×14×14',unit:82.2,paint:18.16},{spec:'H-294×200×8×12',unit:56.8,paint:24.17},{spec:'H-294×302×12×12',unit:84.5,paint:20.99},{spec:'H-298×149×5.5×8',unit:32.0,paint:36.91},{spec:'H-298×201×9×14',unit:65.4,paint:21.15},{spec:'H-298×299×9×14',unit:87.0,paint:20.41},{spec:'H-300×150×6.5×9',unit:36.7,paint:32.35},{spec:'H-300×300×10×15',unit:94.0,paint:18.94},{spec:'H-300×305×15×15',unit:106.0,paint:16.90},{spec:'H-304×301×11×17',unit:106.0,paint:16.90},{spec:'H-304×307×17×17',unit:120.0,paint:15.03},{spec:'H-310×305×15×20',unit:130.0,paint:13.94},{spec:'H-310×310×20×20',unit:142.0,paint:12.84},{spec:'H-336×249×8×12',unit:69.2,paint:23.89},{spec:'H-338×351×13×13',unit:106.0,paint:19.39},{spec:'H-340×250×9×14',unit:79.7,paint:20.86},{spec:'H-344×348×10×16',unit:115.0,paint:17.93},{spec:'H-344×354×16×16',unit:131.0,paint:15.84},{spec:'H-346×174×6×9',unit:41.4,paint:33.25},{spec:'H-350×175×7×11',unit:49.6,paint:27.96},{spec:'H-350×350×12×19',unit:137.0,paint:15.16},{spec:'H-350×357×19×19',unit:156.0,paint:13.42},{spec:'H-356×352×14×22',unit:159.0,paint:13.16},{spec:'H-386×299×9×14',unit:94.3,paint:20.69},{spec:'H-388×402×15×15',unit:140.0,paint:16.84},{spec:'H-390×300×10×16',unit:107.0,paint:18.33},{spec:'H-394×398×11×18',unit:147.0,paint:16.06},{spec:'H-394×405×18×18',unit:168.0,paint:14.14},{spec:'H-396×199×7×11',unit:56.6,paint:27.82},{spec:'H-400×200×8×13',unit:66.0,paint:24.02},{spec:'H-404×201×9×15',unit:75.5,paint:21.13},{spec:'H-400×400×13×21',unit:172.0,paint:13.82},{spec:'H-400×408×21×21',unit:197.0,paint:12.15},{spec:'H-406×403×16×24',unit:200.0,paint:11.96},{spec:'H-414×405×18×28',unit:232.0,paint:10.42},{spec:'H-428×407×20×35',unit:283.0,paint:8.66},{spec:'H-434×299×10×15',unit:106.0,paint:19.30},{spec:'H-440×300×11×18',unit:124.0,paint:16.61},{spec:'H-446×199×8×12',unit:66.2,paint:25.27},{spec:'H-450×200×9×14',unit:76.0,paint:22.14},{spec:'H-458×417×30×50',unit:415.0,paint:6.09},{spec:'H-482×300×11×15',unit:114.0,paint:18.81},{spec:'H-488×300×11×18',unit:128.0,paint:16.85},{spec:'H-496×199×9×14',unit:79.5,paint:22.27},{spec:'H-498×432×45×70',unit:605.0,paint:4.38},{spec:'H-500×200×10×16',unit:89.6,paint:19.89},{spec:'H-506×201×11×19',unit:103.0,paint:17.42},{spec:'H-582×300×12×17',unit:137.0,paint:17.09},{spec:'H-588×300×12×20',unit:151.0,paint:15.60},{spec:'H-594×302×14×23',unit:175.0,paint:13.55},{spec:'H-596×199×10×15',unit:94.6,paint:20.83},{spec:'H-600×200×11×17',unit:106.0,paint:18.68},{spec:'H-606×201×12×20',unit:120.0,paint:16.62},{spec:'H-612×202×13×23',unit:134.0,paint:14.99},{spec:'H-692×300×13×20',unit:166.0,paint:15.43},{spec:'H-700×300×13×24',unit:185.0,paint:13.93},{spec:'H-708×302×15×28',unit:215.0,paint:12.09},{spec:'H-792×300×14×22',unit:191.0,paint:14.45},{spec:'H-800×300×14×26',unit:210.0,paint:13.23},{spec:'H-808×302×16×30',unit:241.0,paint:11.59},{spec:'H-890×299×15×23',unit:213.0,paint:13.85},{spec:'H-900×300×16×28',unit:243.0,paint:12.23},{spec:'H-912×302×18×34',unit:286.0,paint:10.49},{spec:'H-918×303×19×37',unit:307.0,paint:9.82}],LA:[{spec:'L-20×20×3',unit:0.18,paint:444.45},{spec:'L-25×25×3',unit:1.11,paint:90.10},{spec:'L-25×25×5',unit:1.58,paint:63.30},{spec:'L-30×30×3',unit:1.28,paint:93.75},{spec:'L-30×30×5',unit:2.16,paint:55.56},{spec:'L-35×35×3',unit:1.60,paint:87.50},{spec:'L-35×35×5',unit:2.56,paint:54.69},{spec:'L-40×40×3',unit:1.83,paint:87.44},{spec:'L-40×40×5',unit:2.96,paint:54.06},{spec:'L-40×40×6',unit:3.52,paint:45.46},{spec:'L-45×45×4',unit:2.74,paint:65.70},{spec:'L-45×45×6',unit:3.96,paint:45.46},{spec:'L-50×50×4',unit:3.06,paint:65.36},{spec:'L-50×50×5',unit:3.77,paint:53.06},{spec:'L-50×50×6',unit:4.43,paint:45.15},{spec:'L-60×60×4',unit:3.68,paint:65.22},{spec:'L-60×60×5',unit:4.55,paint:52.75},{spec:'L-65×65×6',unit:5.91,paint:44.00},{spec:'L-65×65×7',unit:6.44,paint:40.38},{spec:'L-65×65×8',unit:7.66,paint:33.95},{spec:'L-70×70×6',unit:6.38,paint:43.89},{spec:'L-75×75×6',unit:6.85,paint:43.80},{spec:'L-75×75×8',unit:9.03,paint:33.23},{spec:'L-75×75×9',unit:9.96,paint:30.13},{spec:'L-75×75×12',unit:13.0,paint:23.08},{spec:'L-80×80×6',unit:7.32,paint:43.72},{spec:'L-90×90×6',unit:8.28,paint:43.49},{spec:'L-90×90×7',unit:9.59,paint:37.55},{spec:'L-90×90×9',unit:11.6,paint:31.04},{spec:'L-90×90×10',unit:13.3,paint:27.07},{spec:'L-90×90×13',unit:17.0,paint:21.18},{spec:'L-95×75×6',unit:7.56,paint:44.98},{spec:'L-95×75×9',unit:11.0,paint:30.91},{spec:'L-95×75×12',unit:14.4,paint:23.62},{spec:'L-100×75×6',unit:7.99,paint:43.81},{spec:'L-100×75×7',unit:9.32,paint:37.56},{spec:'L-100×75×10',unit:13.0,paint:26.93},{spec:'L-100×75×13',unit:16.5,paint:21.22},{spec:'L-100×100×7',unit:10.7,paint:37.39},{spec:'L-100×100×8',unit:11.6,paint:34.49},{spec:'L-100×100×10',unit:14.9,paint:26.85},{spec:'L-100×100×13',unit:19.1,paint:20.95},{spec:'L-120×120×8',unit:14.7,paint:32.66},{spec:'L-125×75×7',unit:10.7,paint:37.39},{spec:'L-125×75×10',unit:14.9,paint:26.85},{spec:'L-125×75×13',unit:19.1,paint:20.95},{spec:'L-125×90×7',unit:11.5,paint:37.40},{spec:'L-125×90×9',unit:14.6,paint:29.46},{spec:'L-125×90×10',unit:16.1,paint:26.72},{spec:'L-125×90×13',unit:20.6,paint:20.88},{spec:'L-130×130×9',unit:17.9,paint:29.06},{spec:'L-130×130×10',unit:19.75,paint:26.34},{spec:'L-130×130×12',unit:23.4,paint:22.23},{spec:'L-130×130×15',unit:28.8,paint:18.06},{spec:'L-150×90×9',unit:16.4,paint:29.28},{spec:'L-150×90×12',unit:21.5,paint:22.33},{spec:'L-150×90×15',unit:26.5,paint:18.12},{spec:'L-150×100×9',unit:17.1,paint:29.24},{spec:'L-150×100×12',unit:22.4,paint:22.33},{spec:'L-150×100×15',unit:27.7,paint:18.06},{spec:'L-150×150×12',unit:27.3,paint:21.99},{spec:'L-150×150×15',unit:33.6,paint:17.87},{spec:'L-150×150×19',unit:41.9,paint:14.33},{spec:'L-175×175×12',unit:31.8,paint:22.02},{spec:'L-175×175×15',unit:39.4,paint:17.78},{spec:'L-200×90×19~14',unit:23.2,paint:25.01},{spec:'L-200×200×15',unit:45.3,paint:17.67},{spec:'L-200×200×20',unit:59.7,paint:13.41},{spec:'L-200×200×25',unit:73.6,paint:10.88},{spec:'L-250×90×15~10',unit:29.4,paint:23.14},{spec:'L-250×90×16~12',unit:33.7,paint:20.19},{spec:'L-250×250×25',unit:93.7,paint:10.68},{spec:'L-250×250×35',unit:128.0,paint:7.82},{spec:'L-300×90×16~11',unit:36.3,paint:21.49},{spec:'L-300×90×17~13',unit:41.3,paint:18.90},{spec:'L-350×100×17~12',unit:45.3,paint:19.88},{spec:'L-400×100×18~13',unit:53.8,paint:18.59}],CC:[{spec:'C-60×30×10×1.6',unit:1.63,paint:171.78},{spec:'C-60×30×10×2',unit:1.99,paint:140.71},{spec:'C-60×30×10×2.3',unit:2.25,paint:124.45},{spec:'C-70×40×25×1.6',unit:2.38,paint:168.07},{spec:'C-75×35×15×2.3',unit:2.89,paint:121.12},{spec:'C-75×45×15×1.6',unit:2.32,paint:168.11},{spec:'C-75×45×15×2',unit:2.86,paint:136.37},{spec:'C-75×45×15×2.3',unit:3.25,paint:120.01},{spec:'C-90×45×20×1.6',unit:2.63,paint:167.31},{spec:'C-90×45×20×2.3',unit:3.70,paint:118.93},{spec:'C-90×45×20×3.2',unit:5.00,paint:88.00},{spec:'C-100×50×20×1.6',unit:2.88,paint:166.68},{spec:'C-100×50×20×2',unit:3.56,paint:134.84},{spec:'C-100×50×20×2.3',unit:4.06,paint:118.23},{spec:'C-100×50×20×2.6',unit:4.55,paint:105.50},{spec:'C-100×50×20×3.2',unit:5.50,paint:87.28},{spec:'C-100×50×20×4',unit:6.71,paint:71.54},{spec:'C-100×50×20×4.5',unit:7.43,paint:64.61},{spec:'C-120×40×20×3.2',unit:5.50,paint:87.28},{spec:'C-120×60×20×2.3',unit:4.70,paint:119.16},{spec:'C-120×60×20×3.2',unit:6.50,paint:86.16},{spec:'C-120×60×25×4.5',unit:9.20,paint:63.05},{spec:'C-125×50×20×2.3',unit:4.51,paint:117.52},{spec:'C-125×50×20×3.2',unit:6.13,paint:86.47},{spec:'C-125×50×20×4',unit:7.50,paint:70.68},{spec:'C-125×50×20×4.5',unit:8.32,paint:63.71},{spec:'C-150×50×20×2.3',unit:4.96,paint:116.94},{spec:'C-150×50×20×3.2',unit:6.76,paint:85.80},{spec:'C-150×50×20×4.5',unit:9.80,paint:59.19},{spec:'C-150×50×20×5',unit:10.10,paint:57.43},{spec:'C-150×65×20×2.3',unit:5.50,paint:116.37},{spec:'C-150×65×20×3.2',unit:7.51,paint:85.23},{spec:'C-150×65×20×4',unit:9.22,paint:69.42},{spec:'C-150×65×20×4.5',unit:10.30,paint:62.14},{spec:'C-150×75×25×3.2',unit:8.26,paint:84.75},{spec:'C-150×75×25×4',unit:10.20,paint:68.63},{spec:'C-150×75×25×4.5',unit:11.30,paint:61.95},{spec:'C-200×75×20×3.2',unit:9.27,paint:84.15},{spec:'C-200×75×20×4',unit:11.40,paint:68.43},{spec:'C-200×75×20×4.5',unit:12.70,paint:61.43},{spec:'C-200×75×20×5',unit:14.00,paint:55.72},{spec:'C-200×75×25×3.2',unit:9.52,paint:84.04},{spec:'C-200×75×25×4',unit:11.70,paint:68.39},{spec:'C-200×75×25×4.5',unit:13.10,paint:61.08},{spec:'C-200×80×20×4',unit:13.30,paint:60.16},{spec:'C-250×80×20×4.5',unit:14.90,paint:60.41}],DC:[{spec:'ㄷ-50×25×3.2×4',unit:2.65,paint:75.48},{spec:'ㄷ-50×25×4.8×6',unit:3.82,paint:52.36},{spec:'ㄷ-65×32×4×6',unit:4.78,paint:53.98},{spec:'ㄷ-75×40×3×4.5',unit:4.42,paint:70.14},{spec:'ㄷ-75×40×5×7',unit:6.92,paint:44.80},{spec:'ㄷ-100×50×5×7.5',unit:9.36,paint:42.74},{spec:'ㄷ-125×65×6×8',unit:13.4,paint:38.07},{spec:'ㄷ-150×75×6.5×10',unit:18.6,paint:32.27},{spec:'ㄷ-150×75×9×12.5',unit:24.0,paint:25.01},{spec:'ㄷ-180×75×7×10.5',unit:21.4,paint:30.85},{spec:'ㄷ-200×70×7×10',unit:21.1,paint:32.24},{spec:'ㄷ-200×80×7.5×11',unit:24.6,paint:29.28},{spec:'ㄷ-200×90×8×13.5',unit:30.3,paint:25.09},{spec:'ㄷ-250×90×9×13',unit:34.6,paint:24.87},{spec:'ㄷ-250×90×11×14.5',unit:40.2,paint:21.40},{spec:'ㄷ-300×90×9×13',unit:38.1,paint:25.20},{spec:'ㄷ-300×90×10×15.5',unit:43.8,paint:21.93},{spec:'ㄷ-300×90×12×16',unit:48.6,paint:19.76},{spec:'ㄷ-380×100×10.5×16',unit:54.5,paint:21.29},{spec:'ㄷ-380×100×13×16.5',unit:62.0,paint:18.72},{spec:'ㄷ-380×100×13×20',unit:67.3,paint:17.24}],IB:[{spec:'I-75×75×5×8',unit:11.9,paint:36.98},{spec:'I-100×75×5×8',unit:12.9,paint:38.76},{spec:'I-125×75×5.5×9.5',unit:16.1,paint:34.17},{spec:'I-150×75×5.5×9.5',unit:17.1,paint:35.09},{spec:'I-150×125×8.5×14',unit:36.2,paint:22.11},{spec:'I-180×100×6×10',unit:23.6,paint:32.21},{spec:'I-200×100×7×10',unit:26.0,paint:30.78},{spec:'I-200×150×9×16',unit:50.4,paint:19.85},{spec:'I-230×100×7.5×11.5',unit:30.7,paint:28.02},{spec:'I-250×125×7.5×12.5',unit:38.3,paint:26.11},{spec:'I-250×125×10×19',unit:55.5,paint:18.02},{spec:'I-300×150×9×15',unit:58.5,paint:20.52},{spec:'I-300×150×10×18.5',unit:65.5,paint:18.33},{spec:'I-300×150×11.5×22',unit:76.8,paint:15.64},{spec:'I-300×150×12×24',unit:87.2,paint:13.77},{spec:'I-300×250×8×13',unit:48.3,paint:33.14},{spec:'I-400×150×10×18',unit:72.0,paint:19.45},{spec:'I-400×150×12.5×25',unit:95.8,paint:14.62},{spec:'I-450×175×11×20',unit:91.7,paint:17.46},{spec:'I-450×175×13×26',unit:115.0,paint:13.92},{spec:'I-600×190×13×25',unit:133.0,paint:14.74},{spec:'I-600×190×16×35',unit:176.0,paint:11.16}],SB:[{spec:'ㅁ-20×20×1.2t',unit:0.71,paintM:0.08},{spec:'ㅁ-20×20×1.4t',unit:0.82,paintM:0.08},{spec:'ㅁ-25×25×1.2t',unit:0.90,paintM:0.10},{spec:'ㅁ-25×25×1.4t',unit:1.04,paintM:0.10},{spec:'ㅁ-25×25×2.0t',unit:1.44,paintM:0.10},{spec:'ㅁ-25×25×2.9t',unit:2.01,paintM:0.10},{spec:'ㅁ-30×20×1.4t',unit:1.04,paintM:0.10},{spec:'ㅁ-30×20×2.0t',unit:1.44,paintM:0.10},{spec:'ㅁ-30×20×2.9t',unit:2.01,paintM:0.10},{spec:'ㅁ-30×30×1.4t',unit:1.26,paintM:0.12},{spec:'ㅁ-30×30×2.0t',unit:1.76,paintM:0.12},{spec:'ㅁ-30×30×2.9t',unit:2.47,paintM:0.12},{spec:'ㅁ-40×20×1.4t',unit:1.26,paintM:0.12},{spec:'ㅁ-40×20×2.0t',unit:1.76,paintM:0.12},{spec:'ㅁ-40×20×2.9t',unit:2.47,paintM:0.12},{spec:'ㅁ-40×40×1.4t',unit:1.70,paintM:0.16},{spec:'ㅁ-40×40×2.0t',unit:2.39,paintM:0.16},{spec:'ㅁ-40×40×2.9t',unit:3.38,paintM:0.16},{spec:'ㅁ-50×20×1.4t',unit:1.48,paintM:0.14},{spec:'ㅁ-50×30×1.4t',unit:1.70,paintM:0.16},{spec:'ㅁ-50×30×2.0t',unit:2.39,paintM:0.16},{spec:'ㅁ-50×30×2.9t',unit:3.38,paintM:0.16},{spec:'ㅁ-50×30×4.5t',unit:5.02,paintM:0.16},{spec:'ㅁ-50×50×1.4t',unit:2.14,paintM:0.20},{spec:'ㅁ-50×50×2.0t',unit:3.01,paintM:0.20},{spec:'ㅁ-50×50×2.9t',unit:4.29,paintM:0.20},{spec:'ㅁ-50×50×4.5t',unit:6.43,paintM:0.20},{spec:'ㅁ-50×50×6.0t',unit:8.29,paintM:0.20},{spec:'ㅁ-60×30×1.4t',unit:1.92,paintM:0.18},{spec:'ㅁ-60×30×2.0t',unit:2.70,paintM:0.18},{spec:'ㅁ-60×30×2.9t',unit:3.83,paintM:0.18},{spec:'ㅁ-60×40×1.4t',unit:2.14,paintM:0.20},{spec:'ㅁ-60×40×2.0t',unit:3.01,paintM:0.20},{spec:'ㅁ-60×40×2.9t',unit:4.29,paintM:0.20},{spec:'ㅁ-60×60×1.4t',unit:2.58,paintM:0.24},{spec:'ㅁ-60×60×2.0t',unit:3.64,paintM:0.24},{spec:'ㅁ-60×60×2.9t',unit:5.20,paintM:0.24},{spec:'ㅁ-60×60×4.5t',unit:7.84,paintM:0.24},{spec:'ㅁ-60×60×6.0t',unit:10.17,paintM:0.24},{spec:'ㅁ-75×45×1.4t',unit:2.58,paintM:0.24},{spec:'ㅁ-75×45×2.0t',unit:3.64,paintM:0.24},{spec:'ㅁ-75×45×2.9t',unit:5.20,paintM:0.24},{spec:'ㅁ-75×45×4.5t',unit:7.84,paintM:0.24},{spec:'ㅁ-75×50×1.4t',unit:2.69,paintM:0.25},{spec:'ㅁ-75×50×2.0t',unit:3.80,paintM:0.25},{spec:'ㅁ-75×50×2.9t',unit:5.43,paintM:0.25},{spec:'ㅁ-75×75×2.0t',unit:4.58,paintM:0.30},{spec:'ㅁ-75×75×2.9t',unit:6.57,paintM:0.30},{spec:'ㅁ-75×75×4.5t',unit:9.96,paintM:0.30},{spec:'ㅁ-75×75×6.0t',unit:13.00,paintM:0.30},{spec:'ㅁ-80×80×2.0t',unit:4.90,paintM:0.32},{spec:'ㅁ-80×80×2.9t',unit:7.02,paintM:0.32},{spec:'ㅁ-80×80×4.5t',unit:10.67,paintM:0.32},{spec:'ㅁ-90×45×2.0t',unit:4.11,paintM:0.27},{spec:'ㅁ-90×90×2.0t',unit:5.53,paintM:0.36},{spec:'ㅁ-90×90×2.9t',unit:7.93,paintM:0.36},{spec:'ㅁ-90×90×4.5t',unit:12.08,paintM:0.36},{spec:'ㅁ-90×90×6.0t',unit:15.83,paintM:0.36},{spec:'ㅁ-100×50×2.0t',unit:4.58,paintM:0.30},{spec:'ㅁ-100×50×2.9t',unit:6.57,paintM:0.30},{spec:'ㅁ-100×50×4.5t',unit:9.96,paintM:0.30},{spec:'ㅁ-100×50×6.0t',unit:13.00,paintM:0.30},{spec:'ㅁ-100×75×2.0t',unit:5.37,paintM:0.35},{spec:'ㅁ-100×75×2.9t',unit:7.70,paintM:0.35},{spec:'ㅁ-100×75×4.5t',unit:11.73,paintM:0.35},{spec:'ㅁ-100×100×2.0t',unit:6.15,paintM:0.40},{spec:'ㅁ-100×100×2.9t',unit:8.84,paintM:0.40},{spec:'ㅁ-100×100×4.5t',unit:13.49,paintM:0.40},{spec:'ㅁ-100×100×6.0t',unit:17.71,paintM:0.40},{spec:'ㅁ-100×100×9.0t',unit:25.72,paintM:0.40},{spec:'ㅁ-125×75×2.0t',unit:6.15,paintM:0.40},{spec:'ㅁ-125×75×2.9t',unit:8.84,paintM:0.40},{spec:'ㅁ-125×75×4.5t',unit:13.49,paintM:0.40},{spec:'ㅁ-125×75×6.0t',unit:17.71,paintM:0.40},{spec:'ㅁ-125×125×2.9t',unit:11.12,paintM:0.50},{spec:'ㅁ-125×125×4.5t',unit:17.03,paintM:0.50},{spec:'ㅁ-125×125×6.0t',unit:22.42,paintM:0.50},{spec:'ㅁ-150×50×2.0t',unit:6.15,paintM:0.40},{spec:'ㅁ-150×50×2.9t',unit:8.84,paintM:0.40},{spec:'ㅁ-150×50×4.5t',unit:13.49,paintM:0.40},{spec:'ㅁ-150×75×2.9t',unit:9.98,paintM:0.45},{spec:'ㅁ-150×75×4.5t',unit:15.26,paintM:0.45},{spec:'ㅁ-150×75×6.0t',unit:20.06,paintM:0.45},{spec:'ㅁ-150×100×2.9t',unit:11.12,paintM:0.50},{spec:'ㅁ-150×100×4.5t',unit:17.03,paintM:0.50},{spec:'ㅁ-150×100×6.0t',unit:22.42,paintM:0.50},{spec:'ㅁ-150×100×9.0t',unit:32.78,paintM:0.50},{spec:'ㅁ-150×150×4.5t',unit:20.56,paintM:0.60},{spec:'ㅁ-150×150×6.0t',unit:27.13,paintM:0.60},{spec:'ㅁ-150×150×9.0t',unit:39.85,paintM:0.60},{spec:'ㅁ-175×175×4.5t',unit:24.09,paintM:0.70},{spec:'ㅁ-175×175×6.0t',unit:31.84,paintM:0.70},{spec:'ㅁ-200×100×4.5t',unit:20.56,paintM:0.60},{spec:'ㅁ-200×100×6.0t',unit:27.13,paintM:0.60},{spec:'ㅁ-200×100×9.0t',unit:39.85,paintM:0.60},{spec:'ㅁ-200×150×4.5t',unit:24.09,paintM:0.70},{spec:'ㅁ-200×200×6.0t',unit:36.55,paintM:0.80},{spec:'ㅁ-200×200×9.0t',unit:53.98,paintM:0.80},{spec:'ㅁ-200×200×12.0t',unit:70.84,paintM:0.80},{spec:'ㅁ-250×250×6.0t',unit:45.97,paintM:1.00},{spec:'ㅁ-250×250×9.0t',unit:68.11,paintM:1.00},{spec:'ㅁ-250×250×12.0t',unit:89.68,paintM:1.00},{spec:'ㅁ-250×250×16.0t',unit:117.56,paintM:1.00},{spec:'ㅁ-300×200×6.0t',unit:45.97,paintM:1.00},{spec:'ㅁ-300×200×9.0t',unit:68.11,paintM:1.00},{spec:'ㅁ-300×200×12.0t',unit:89.68,paintM:1.00},{spec:'ㅁ-300×300×6.0t',unit:55.39,paintM:1.20},{spec:'ㅁ-300×300×9.0t',unit:82.24,paintM:1.20},{spec:'ㅁ-300×300×12.0t',unit:108.52,paintM:1.20},{spec:'ㅁ-300×300×16.0t',unit:142.68,paintM:1.20},{spec:'ㅁ-300×300×19.0t',unit:167.64,paintM:1.20}],M:[{spec:'AL 2.0t',unit:5.42},{spec:'AL 3.0t',unit:8.13},{spec:'고내식 1.2t',unit:9.42},{spec:'고내식 1.6t',unit:12.56},{spec:'EGI 1.2t',unit:9.42},{spec:'EGI 1.6t',unit:12.56}]};
+DB.SC=DB.SB;DB.SZ=DB.SB;
+
+const PIPE=['SB','SC','SZ'],BEAM=['HB','LA','CC','DC','IB'];
+const TAGS={HB:'HB',LA:'LA',CC:'CC',DC:'DC',IB:'IB',SB:'SB',SC:'SC',SZ:'SZ',M:'M'};
+const LABELS={HB:'H형강',LA:'L형강',CC:'C형강',DC:'ㄷ형강',IB:'I형강',SB:'각파이프(흑관)',SC:'각파이프(칼라)',SZ:'각파이프(아연)',M:'마감재'};
+let rows=[];
+
+function onCatChange(){
+  const cat=document.getElementById('sel-cat').value;
+  const sel=document.getElementById('sel-spec');
+  sel.innerHTML='';
+  DB[cat].forEach(d=>{const o=document.createElement('option');o.value=d.spec;o.textContent=d.spec;sel.appendChild(o);});
+  document.getElementById('qty-label').textContent=(cat==='M')?'면적 (m²)':'수량 (m)';
+}
+
+function addRow(){
+  const cat=document.getElementById('sel-cat').value;
+  const spec=document.getElementById('sel-spec').value;
+  const qty=parseFloat(document.getElementById('inp-qty').value);
+  const remark=document.getElementById('inp-remark').value.trim();
+  if(!qty||qty<=0){alert('수량을 입력해 주세요.');return;}
+  const db=DB[cat].find(d=>d.spec===spec);
+  if(!db)return;
+  let kg=0,paint=0,unitStr='',qtyStr='';
+  if(BEAM.includes(cat)){kg=qty*db.unit;paint=(kg/1000)*db.paint;unitStr=db.unit+' kg/m';qtyStr=qty.toFixed(2)+' m';}
+  else if(PIPE.includes(cat)){kg=qty*db.unit;paint=qty*db.paintM;unitStr=db.unit+' kg/m';qtyStr=qty.toFixed(2)+' m';}
+  else{kg=qty*db.unit;paint=qty;unitStr=db.unit+' kg/m²';qtyStr=qty.toFixed(2)+' m²';}
+  rows.push({cat,spec,remark,qty,qtyStr,unitStr,kg:Math.round(kg*100)/100,paint:Math.round(paint*100)/100});
+  document.getElementById('inp-qty').value='';
+  document.getElementById('inp-remark').value='';
+  render();
+}
+
+function deleteRow(i){rows.splice(i,1);render();}
+function resetAll(){if(!rows.length)return;if(confirm('전체 초기화하시겠습니까?')){rows=[];render();}}
+
+function render(){
+  const tbody=document.getElementById('tbl-body');
+  if(!rows.length){tbody.innerHTML='<tr><td colspan="8" class="empty">추가된 항목이 없습니다.</td></tr>';return;}
+  tbody.innerHTML=rows.map((r,i)=>`<tr>
+    <td><span class="tag tag-${r.cat}">${LABELS[r.cat]}</span></td>
+    <td style="font-size:12px">${r.spec}</td>
+    <td style="color:#888;font-size:12px">${r.remark||'-'}</td>
+    <td style="text-align:right">${r.qtyStr}</td>
+    <td style="text-align:right;font-size:12px;color:#888">${r.unitStr}</td>
+    <td style="text-align:right;font-weight:500">${r.kg.toLocaleString()}</td>
+    <td style="text-align:right">${r.paint.toLocaleString()}</td>
+    <td><button class="btn-del" onclick="deleteRow(${i})">✕</button></td>
+  </tr>`).join('');
+  const totKg=rows.reduce((s,r)=>s+r.kg,0);
+  const totPaint=rows.reduce((s,r)=>s+r.paint,0);
+  document.getElementById('tot-kg').textContent=Math.round(totKg).toLocaleString();
+  document.getElementById('tot-ton').textContent=(totKg/1000).toFixed(3);
+  document.getElementById('tot-paint').textContent=(Math.round(totPaint*10)/10).toLocaleString();
+  document.getElementById('tot-count').textContent=rows.length;
+}
+
+onCatChange();
+</script>
+</body>
+</html>
